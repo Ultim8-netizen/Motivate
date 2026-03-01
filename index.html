@@ -45,7 +45,6 @@
             background: rgba(255, 255, 255, 0.4);
         }
 
-        /* 🔊 SOUND — Subtle credit watermark */
         #credit {
             position: fixed;
             bottom: 12px;
@@ -72,51 +71,73 @@
         const toggleBtn = document.getElementById('toggle');
 
         // ============================================================
-        // 🔊 SOUND SYSTEM — Web Audio API
+        // 🔊 SOUND SYSTEM — Mode-Linked Audio
+        // Night → whale calls + wolf howls (random pool)
+        // Day   → laughter (random pool)
         // ============================================================
 
         let audioContext = null;
-        const soundBuffers = [];  // Stores decoded audio data
-        const soundFiles = [
-            'sounds/whale-call-1.mp3',
-            'sounds/whale-call-2.mp3',
-            'sounds/whale-call-3.mp3'
-        ];
 
-        // Initialize audio context (must happen after a user gesture)
+        // Sound pools — update filenames to match yours exactly
+        const soundFiles = {
+            night: [
+                'sounds/whale-call-1.mp3',
+                'sounds/whale-call-2.mp3',
+                'sounds/whale-call-3.mp3',
+                'sounds/wolf-howl-1.wav',   // ← rename to match your actual filenames
+                'sounds/wolf-howl-2.wav'    // ← rename to match your actual filenames
+            ],
+            day: [
+                'sounds/laugh-1.wav',       // ← rename to match your actual filenames
+                'sounds/laugh-2.wav',       // ← rename to match your actual filenames
+                'sounds/laugh-3.wav'        // ← rename to match your actual filenames
+            ]
+        };
+
+        // Decoded audio buffers stored here after loading
+        const soundBuffers = {
+            night: [],
+            day: []
+        };
+
         function initAudio() {
-            if (audioContext) return; // Already initialized
+            if (audioContext) return;
             audioContext = new (window.AudioContext || window.webkitAudioContext)();
             loadAllSounds();
         }
 
-        // Load all sound files into memory as decoded audio buffers
-        async function loadAllSounds() {
-            for (let i = 0; i < soundFiles.length; i++) {
+        async function loadSoundGroup(group) {
+            const files = soundFiles[group];
+            for (let i = 0; i < files.length; i++) {
                 try {
-                    const response = await fetch(soundFiles[i]);
+                    const response = await fetch(files[i]);
                     const arrayBuffer = await response.arrayBuffer();
                     const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-                    soundBuffers[i] = audioBuffer;
+                    soundBuffers[group][i] = audioBuffer;
                 } catch (e) {
-                    console.warn(`abyssprotocol: could not load sound ${soundFiles[i]}`, e);
+                    // Silent fail — missing file just won't play
+                    console.warn(`abyssprotocol: could not load ${files[i]}`, e);
                 }
             }
         }
 
-        // Play a specific sound by index (0, 1, or 2)
-        function playSound(index) {
-            if (!audioContext || !soundBuffers[index]) return;
+        async function loadAllSounds() {
+            await Promise.all([
+                loadSoundGroup('night'),
+                loadSoundGroup('day')
+            ]);
+        }
 
-            // Resume context if it was suspended (browser autoplay policy)
+        function playSound(buffer) {
+            if (!audioContext || !buffer) return;
+
             if (audioContext.state === 'suspended') {
                 audioContext.resume();
             }
 
             const source = audioContext.createBufferSource();
-            source.buffer = soundBuffers[index];
+            source.buffer = buffer;
 
-            // Gain node controls volume (0.0 = silent, 1.0 = full)
             const gainNode = audioContext.createGain();
             gainNode.gain.setValueAtTime(0.7, audioContext.currentTime);
 
@@ -125,10 +146,16 @@
             source.start(audioContext.currentTime);
         }
 
-        // Pick a random whale call and play it
-        function playRandomWhaleCall() {
-            const index = Math.floor(Math.random() * soundBuffers.length);
-            playSound(index);
+        function playModeSound() {
+            // Pick the correct pool based on current mode
+            const pool = isNightMode ? soundBuffers.night : soundBuffers.day;
+
+            // Filter to only loaded buffers (in case any file failed)
+            const loaded = pool.filter(Boolean);
+            if (loaded.length === 0) return;
+
+            const buffer = loaded[Math.floor(Math.random() * loaded.length)];
+            playSound(buffer);
         }
 
         // ============================================================
@@ -198,10 +225,9 @@
                     const dy = star.y - this.y;
                     const dist = Math.sqrt(dx * dx + dy * dy);
                     if (Math.abs(dist - Math.abs(this.radius)) < 25) {
-                        const magnify = 2.5;
                         ctx.fillStyle = isNightMode ? '#ffffff' : this.color;
                         ctx.beginPath();
-                        ctx.arc(star.x, star.y, star.size * magnify, 0, Math.PI * 2);
+                        ctx.arc(star.x, star.y, star.size * 2.5, 0, Math.PI * 2);
                         ctx.fill();
                     }
                 }
@@ -235,8 +261,8 @@
         }
 
         function addRipple(x, y) {
-            initAudio();               // 🔊 Start audio on first interaction
-            playRandomWhaleCall();     // 🔊 Play a whale call
+            initAudio();         // Start audio context on first interaction
+            playModeSound();     // Play from the active mode's sound pool
             ripples.push(new Ripple(x, y));
             if (ripples.length > 6) {
                 ripples.shift();
