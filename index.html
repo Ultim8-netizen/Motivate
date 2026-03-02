@@ -3,102 +3,374 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>abyssprotocol — Day/Night Ripples</title>
+    <title>abyssprotocol — motivate</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@1,400;1,500;1,600&family=Barlow+Condensed:wght@700;900&display=swap" rel="stylesheet">
     <style>
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
-        
+
         html, body {
             height: 100%;
             overflow: hidden;
             touch-action: none;
             user-select: none;
         }
-        
+
         #canvas {
             display: block;
             width: 100vw;
             height: 100vh;
             cursor: pointer;
         }
-        
+
+        /* ── Toggle ─────────────────────────────────────────────────── */
         #toggle {
             position: fixed;
             top: 20px;
             right: 20px;
             z-index: 1000;
-            background: rgba(255, 255, 255, 0.3);
-            border: 2px solid rgba(255, 255, 255, 0.5);
+            background: rgba(255,255,255,0.12);
+            border: 1.5px solid rgba(255,255,255,0.3);
             border-radius: 30px;
-            padding: 12px 20px;
-            color: white;
-            font-size: 14px;
-            font-weight: bold;
+            padding: 10px 18px;
+            color: rgba(255,255,255,0.9);
+            font-family: 'Barlow Condensed', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
             cursor: pointer;
-            transition: background 0.3s ease;
+            backdrop-filter: blur(8px);
+            transition: background 0.4s, border-color 0.4s, color 0.4s;
         }
-        
-        #toggle:hover {
-            background: rgba(255, 255, 255, 0.4);
+        #toggle:hover { background: rgba(255,255,255,0.22); }
+
+        body.day-mode #toggle {
+            color: rgba(20,20,60,0.85);
+            border-color: rgba(0,0,0,0.18);
+            background: rgba(255,255,255,0.45);
+        }
+        body.day-mode #toggle:hover { background: rgba(255,255,255,0.6); }
+
+        /* ── Message overlay ─────────────────────────────────────────── */
+        #message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            /* base transform; animation overrides this */
+            transform: translate(-50%, -50%);
+            z-index: 900;
+            text-align: center;
+            pointer-events: none;
+            opacity: 0;
+            width: 88vw;
+            max-width: 680px;
+            will-change: opacity, transform;
         }
 
+        /* Night — Lora italic, warm calligraphic serif, icy blue glow */
+        body:not(.day-mode) #message {
+            font-family: 'Lora', serif;
+            font-weight: 400;
+            font-style: italic;
+            font-size: clamp(1.9rem, 6vw, 4.4rem);
+            color: rgba(210, 230, 255, 0.96);
+            text-shadow:
+                0 0 10px rgba(160, 200, 255, 1),
+                0 0 28px rgba(110, 160, 255, 0.7),
+                0 0 60px rgba(70, 120, 255, 0.35);
+            letter-spacing: 0.04em;
+            line-height: 1.2;
+        }
+
+        /* Day — Lora italic medium, warm golden glow */
+        body.day-mode #message {
+            font-family: 'Lora', serif;
+            font-weight: 600;
+            font-style: italic;
+            font-size: clamp(1.4rem, 4.5vw, 3.2rem);
+            color: rgba(255,255,255,0.98);
+            text-shadow:
+                0 0 8px  rgba(255, 220, 80,  1),
+                0 0 22px rgba(255, 155, 30,  0.75),
+                0 0 52px rgba(255, 80,  10,  0.4);
+            letter-spacing: 0.02em;
+            text-transform: none;
+            line-height: 1.25;
+        }
+
+        /* Animation — appear, pulse, fade */
+        @keyframes msgNight {
+            0%   { opacity: 0;    transform: translate(-50%, calc(-50% + 16px)) scale(0.93); }
+            15%  { opacity: 1;    transform: translate(-50%, -50%)              scale(1.02); }
+            28%  {                transform: translate(-50%, -50%)              scale(1.0);  }
+            46%  {                transform: translate(-50%, -50%)              scale(1.028);}
+            62%  {                transform: translate(-50%, -50%)              scale(1.0);  }
+            72%  { opacity: 1; }
+            100% { opacity: 0;    transform: translate(-50%, calc(-50% - 12px)) scale(0.95);}
+        }
+
+        @keyframes msgDay {
+            0%   { opacity: 0;    transform: translate(-50%, calc(-50% + 12px)) scale(0.91); }
+            12%  { opacity: 1;    transform: translate(-50%, -50%)              scale(1.04); }
+            22%  {                transform: translate(-50%, -50%)              scale(0.99); }
+            38%  {                transform: translate(-50%, -50%)              scale(1.02); }
+            55%  {                transform: translate(-50%, -50%)              scale(1.0);  }
+            68%  { opacity: 1; }
+            100% { opacity: 0;    transform: translate(-50%, calc(-50% - 10px)) scale(0.94);}
+        }
+
+        #message.showing-night {
+            animation: msgNight var(--msg-dur, 3200ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+        #message.showing-day {
+            animation: msgDay var(--msg-dur, 2400ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        /* ── abyssprotocol watermark ─────────────────────────────────── */
         #credit {
             position: fixed;
-            bottom: 12px;
+            bottom: 14px;
             left: 50%;
             transform: translateX(-50%);
-            color: rgba(255,255,255,0.18);
-            font-size: 10px;
-            font-family: monospace;
-            letter-spacing: 3px;
+            color: rgba(255,255,255,0.12);
+            font-family: 'Barlow Condensed', monospace;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 5px;
+            text-transform: uppercase;
             z-index: 1000;
             pointer-events: none;
-            text-transform: uppercase;
+            transition: color 0.8s ease;
         }
+        body.day-mode #credit { color: rgba(0,0,0,0.07); }
     </style>
 </head>
 <body>
     <canvas id="canvas"></canvas>
-    <div id="toggle">🌙 NIGHT</div>
+    <div id="toggle">🌙 &nbsp;NIGHT</div>
+    <div id="message"></div>
     <div id="credit">abyssprotocol</div>
 
     <script>
-        const canvas = document.getElementById('canvas');
-        const ctx = canvas.getContext('2d');
+        const canvas    = document.getElementById('canvas');
+        const ctx       = canvas.getContext('2d');
         const toggleBtn = document.getElementById('toggle');
+        const messageEl = document.getElementById('message');
 
-        // ============================================================
-        // 🔊 SOUND SYSTEM — Mode-Linked Audio
-        // Night → whale calls + wolf howls (random pool)
-        // Day   → laughter (random pool)
-        // ============================================================
+        let ripples     = [];
+        let stars       = [];
+        let isNightMode = true;
+
+        const dayColors = ['#FF6B6B','#4ECDC4','#45B7D1','#96CEB4','#FFEAA7','#DDA0DD'];
+
+        // ================================================================
+        // 💬 MESSAGE SYSTEM — 60 night + 60 day, shuffle-cycle
+        // ================================================================
+
+        const nightMessages = [
+            "you're safe",
+            "rest now",
+            "let go",
+            "breathe slow",
+            "you're home",
+            "sleep comes",
+            "be still",
+            "you're held",
+            "it's okay",
+            "soften now",
+            "drift away",
+            "close your eyes",
+            "you're enough",
+            "gentle now",
+            "be calm",
+            "you're warm",
+            "sink deep",
+            "float free",
+            "hush now",
+            "all is well",
+            "be soft",
+            "you're loved",
+            "nothing to do",
+            "just breathe",
+            "settle down",
+            "you're good",
+            "lay down",
+            "be easy",
+            "melt away",
+            "no rush",
+            "you belong",
+            "slow down",
+            "rest easy",
+            "let it be",
+            "fall soft",
+            "breathe deep",
+            "you're okay",
+            "be light",
+            "drift now",
+            "stay here",
+            "feel safe",
+            "just rest",
+            "ease down",
+            "you're fine",
+            "sleep well",
+            "gentle breath",
+            "be quiet",
+            "fold in",
+            "breathe out",
+            "surrender",
+            "feel peace",
+            "be whole",
+            "sink in",
+            "you're here",
+            "all done",
+            "just be",
+            "fade soft",
+            "still now",
+            "you're good",
+            "release"
+        ];
+
+        const dayMessages = [
+            "what are you waiting for?",
+            "the day's already burning",
+            "you're made for this",
+            "go make something happen",
+            "no more thinking, just move",
+            "your energy is currency, spend it",
+            "the world's wide open right now",
+            "what would the brave version do?",
+            "you've got fire in you, use it",
+            "today doesn't wait for ready",
+            "turn that nervous energy into power",
+            "you know what needs doing",
+            "stop warming up, just start",
+            "your ideas want out",
+            "momentum starts with one move",
+            "you're more capable than careful",
+            "the best stuff happens outside plans",
+            "channel that restlessness",
+            "you didn't wake up to stay small",
+            "what if you just tried?",
+            "your comfort zone is boring you",
+            "do the thing that scares you a little",
+            "you've got more in the tank",
+            "create something today",
+            "action beats perfection every time",
+            "what would future you want you to do?",
+            "the hard part is just starting",
+            "you're built for challenge",
+            "go be undeniable",
+            "make noise, take space",
+            "the world needs what you've got",
+            "stop rehearsing, just perform",
+            "your instincts are sharper than you think",
+            "give yourself something to be proud of",
+            "courage is a muscle, flex it",
+            "you're capable of surprising yourself",
+            "the magic happens in the doing",
+            "go make someone's day impossible to ignore",
+            "your potential is kinetic, not theoretical",
+            "be the reason something changes today",
+            "what's one bold move you could make?",
+            "the universe rewards the audacious",
+            "turn intention into evidence",
+            "you're sharper when you're challenged",
+            "build something worth talking about",
+            "your energy is contagious, spread it",
+            "take up space unapologetically",
+            "you're here to make waves",
+            "show up like you mean it",
+            "the day's yours if you claim it",
+            "leap before you're ready",
+            "be relentlessly forward",
+            "you've got range, show it",
+            "make today count out loud",
+            "your move, right now",
+            "go earn your own respect",
+            "the work is the reward",
+            "be impossible to ignore",
+            "start messy, refine later",
+            "you're built for more than this"
+        ];
+
+        // Shuffle utility
+        function shuffle(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        // Queues — refill + reshuffle when exhausted so all 60 appear before any repeat
+        const queues = { night: [], day: [] };
+        function refill(pool) {
+            queues[pool] = shuffle(pool === 'night' ? nightMessages : dayMessages);
+        }
+        refill('night');
+        refill('day');
+
+        function getNextMessage() {
+            const pool = isNightMode ? 'night' : 'day';
+            if (queues[pool].length === 0) refill(pool);
+            return queues[pool].shift();
+        }
+
+        // ── Rate limiter: new tap only allowed after animation completes ──
+        let messageBlocked = false;
+
+        const NIGHT_DUR = 3200; // ms — slow, dreamy
+        const DAY_DUR   = 2400; // ms — snappy, punchy
+
+        function showMessage(text) {
+            const isNight  = isNightMode;
+            const dur      = isNight ? NIGHT_DUR : DAY_DUR;
+            const cssClass = isNight ? 'showing-night' : 'showing-day';
+
+            // Clear any running animation
+            messageEl.classList.remove('showing-night', 'showing-day');
+            messageEl.style.setProperty('--msg-dur', dur + 'ms');
+            messageEl.textContent = text;
+
+            void messageEl.offsetWidth; // force reflow
+
+            messageEl.classList.add(cssClass);
+            messageBlocked = true;
+
+            messageEl.addEventListener('animationend', () => {
+                messageBlocked = false;
+                messageEl.classList.remove('showing-night', 'showing-day');
+            }, { once: true });
+        }
+
+        // ================================================================
+        // 🔊 SOUND SYSTEM
+        // Night pool : whale calls + wolf howls
+        // Day pool   : laughter
+        // ================================================================
 
         let audioContext = null;
 
-        // Sound pools — update filenames to match yours exactly
-        const soundFiles = {
-            night: [
-                'sounds/whale-call-1.mp3',
-                'sounds/whale-call-2.mp3',
-                'sounds/whale-call-3.mp3',
-                'sounds/wolf-howl-1.wav',   // ← rename to match your actual filenames
-                'sounds/wolf-howl-2.wav'    // ← rename to match your actual filenames
-            ],
-            day: [
-                'sounds/laugh-1.wav',       // ← rename to match your actual filenames
-                'sounds/laugh-2.wav',       // ← rename to match your actual filenames
-                'sounds/laugh-3.wav'        // ← rename to match your actual filenames
-            ]
-        };
+        const SOUND_MANIFEST = [
+            { file: 'sounds/whale-call-1.mp3', pool: 'night' },
+            { file: 'sounds/whale-call-2.mp3', pool: 'night' },
+            { file: 'sounds/whale-call-3.mp3', pool: 'night' },
+            { file: 'sounds/wolf-howl-1.wav',  pool: 'night' },
+            { file: 'sounds/wolf-howl-2.wav',  pool: 'night' },
+            { file: 'sounds/laugh-1.wav',       pool: 'day'   },
+            { file: 'sounds/laugh-2.wav',       pool: 'day'   },
+            { file: 'sounds/laugh-3.wav',       pool: 'day'   },
+        ];
 
-        // Decoded audio buffers stored here after loading
-        const soundBuffers = {
-            night: [],
-            day: []
-        };
+        const loadedBuffers = {};
+        let audioReady = false;
 
         function initAudio() {
             if (audioContext) return;
@@ -106,77 +378,52 @@
             loadAllSounds();
         }
 
-        async function loadSoundGroup(group) {
-            const files = soundFiles[group];
-            for (let i = 0; i < files.length; i++) {
-                try {
-                    const response = await fetch(files[i]);
-                    const arrayBuffer = await response.arrayBuffer();
-                    const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-                    soundBuffers[group][i] = audioBuffer;
-                } catch (e) {
-                    // Silent fail — missing file just won't play
-                    console.warn(`abyssprotocol: could not load ${files[i]}`, e);
-                }
-            }
-        }
-
         async function loadAllSounds() {
-            await Promise.all([
-                loadSoundGroup('night'),
-                loadSoundGroup('day')
-            ]);
-        }
-
-        function playSound(buffer) {
-            if (!audioContext || !buffer) return;
-
-            if (audioContext.state === 'suspended') {
-                audioContext.resume();
-            }
-
-            const source = audioContext.createBufferSource();
-            source.buffer = buffer;
-
-            const gainNode = audioContext.createGain();
-            gainNode.gain.setValueAtTime(0.7, audioContext.currentTime);
-
-            source.connect(gainNode);
-            gainNode.connect(audioContext.destination);
-            source.start(audioContext.currentTime);
+            await Promise.all(SOUND_MANIFEST.map(async (entry) => {
+                try {
+                    const res = await fetch(entry.file);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    loadedBuffers[entry.file] = await audioContext.decodeAudioData(
+                        await res.arrayBuffer()
+                    );
+                } catch (e) {
+                    console.warn(`abyssprotocol: skipping "${entry.file}" —`, e.message);
+                }
+            }));
+            audioReady = true;
         }
 
         function playModeSound() {
-            // Pick the correct pool based on current mode
-            const pool = isNightMode ? soundBuffers.night : soundBuffers.day;
-
-            // Filter to only loaded buffers (in case any file failed)
-            const loaded = pool.filter(Boolean);
-            if (loaded.length === 0) return;
-
-            const buffer = loaded[Math.floor(Math.random() * loaded.length)];
-            playSound(buffer);
+            if (!audioReady) return;
+            const pool      = isNightMode ? 'night' : 'day';
+            const available = SOUND_MANIFEST.filter(
+                (e) => e.pool === pool && loadedBuffers[e.file]
+            );
+            if (!available.length) return;
+            const pick = available[Math.floor(Math.random() * available.length)];
+            if (audioContext.state === 'suspended') audioContext.resume();
+            const src  = audioContext.createBufferSource();
+            src.buffer = loadedBuffers[pick.file];
+            const gain = audioContext.createGain();
+            gain.gain.setValueAtTime(0.75, audioContext.currentTime);
+            src.connect(gain);
+            gain.connect(audioContext.destination);
+            src.start();
         }
 
-        // ============================================================
-        // END SOUND SYSTEM
-        // ============================================================
-
-        let ripples = [];
-        let stars = [];
-        let isNightMode = true;
-
-        const dayColors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD'];
+        // ================================================================
+        // CANVAS — SETUP & RIPPLE CLASS
+        // ================================================================
 
         function setup() {
-            canvas.width = window.innerWidth;
+            canvas.width  = window.innerWidth;
             canvas.height = window.innerHeight;
             stars = [];
             for (let i = 0; i < 150; i++) {
                 stars.push({
-                    x: Math.random() * canvas.width,
-                    y: Math.random() * canvas.height,
-                    size: Math.random() * 2 + 0.5,
+                    x:       Math.random() * canvas.width,
+                    y:       Math.random() * canvas.height,
+                    size:    Math.random() * 2 + 0.5,
                     opacity: Math.random() * 0.8 + 0.2
                 });
             }
@@ -184,16 +431,18 @@
 
         class Ripple {
             constructor(x, y) {
-                this.x = x;
-                this.y = y;
-                this.radius = 0;
-                this.speed = 2;
-                this.opacity = 1;
-                this.maxRadius = Math.max(canvas.width, canvas.height);
-                this.bouncing = false;
-                this.color = isNightMode ? '#ffffff' : dayColors[Math.floor(Math.random() * dayColors.length)];
-                this.sides = Math.random() < 0.3 ? 0 : Math.floor(Math.random() * 8) + 3;
-                this.rotation = Math.random() * Math.PI * 2;
+                this.x          = x;
+                this.y          = y;
+                this.radius     = 0;
+                this.speed      = 2;
+                this.opacity    = 1;
+                this.maxRadius  = Math.max(canvas.width, canvas.height);
+                this.bouncing   = false;
+                this.color      = isNightMode
+                    ? '#ffffff'
+                    : dayColors[Math.floor(Math.random() * dayColors.length)];
+                this.sides         = Math.random() < 0.3 ? 0 : Math.floor(Math.random() * 8) + 3;
+                this.rotation      = Math.random() * Math.PI * 2;
                 this.rotationSpeed = (Math.random() - 0.5) * 0.02;
             }
 
@@ -202,10 +451,10 @@
                     this.radius += this.speed;
                     if (this.radius >= this.maxRadius * 0.8) {
                         this.bouncing = true;
-                        this.speed = -this.speed * 0.5;
+                        this.speed    = -this.speed * 0.5;
                     }
                 } else {
-                    this.radius += this.speed;
+                    this.radius  += this.speed;
                     this.opacity -= 0.02;
                 }
                 this.rotation += this.rotationSpeed;
@@ -217,138 +466,141 @@
                 ctx.save();
                 ctx.globalAlpha = this.opacity;
                 ctx.strokeStyle = this.color;
-                ctx.lineWidth = 3;
+                ctx.lineWidth   = 3;
                 this.drawShape(this.x, this.y, Math.abs(this.radius));
+
                 ctx.globalAlpha = this.opacity * 0.4;
-                for (let star of stars) {
-                    const dx = star.x - this.x;
-                    const dy = star.y - this.y;
-                    const dist = Math.sqrt(dx * dx + dy * dy);
+                for (let s of stars) {
+                    const dist = Math.hypot(s.x - this.x, s.y - this.y);
                     if (Math.abs(dist - Math.abs(this.radius)) < 25) {
                         ctx.fillStyle = isNightMode ? '#ffffff' : this.color;
                         ctx.beginPath();
-                        ctx.arc(star.x, star.y, star.size * 2.5, 0, Math.PI * 2);
+                        ctx.arc(s.x, s.y, s.size * 2.5, 0, Math.PI * 2);
                         ctx.fill();
                     }
                 }
                 ctx.restore();
             }
 
-            drawShape(centerX, centerY, radius) {
+            drawShape(cx, cy, r) {
                 ctx.beginPath();
                 if (this.sides === 0) {
-                    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
                 } else {
-                    const angleStep = (Math.PI * 2) / this.sides;
-                    let startAngle = this.rotation;
-                    let x = centerX + radius * Math.cos(startAngle);
-                    let y = centerY + radius * Math.sin(startAngle);
-                    ctx.moveTo(x, y);
+                    const step = (Math.PI * 2) / this.sides;
+                    ctx.moveTo(cx + r * Math.cos(this.rotation), cy + r * Math.sin(this.rotation));
                     for (let i = 1; i <= this.sides; i++) {
-                        let angle = startAngle + angleStep * i;
-                        x = centerX + radius * Math.cos(angle);
-                        y = centerY + radius * Math.sin(angle);
-                        ctx.lineTo(x, y);
+                        const a = this.rotation + step * i;
+                        ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
                     }
                     ctx.closePath();
                 }
                 ctx.stroke();
             }
 
-            isDead() {
-                return this.opacity <= 0;
-            }
+            isDead() { return this.opacity <= 0; }
         }
 
+        // ── Core interaction ──────────────────────────────────────────
         function addRipple(x, y) {
-            initAudio();         // Start audio context on first interaction
-            playModeSound();     // Play from the active mode's sound pool
+            if (messageBlocked) return; // ← rate limit gate
+
+            initAudio();
+            playModeSound();
+            showMessage(getNextMessage());
+
             ripples.push(new Ripple(x, y));
-            if (ripples.length > 6) {
-                ripples.shift();
-            }
+            if (ripples.length > 6) ripples.shift();
         }
 
+        // ── Mode toggle ───────────────────────────────────────────────
         function toggleMode() {
             isNightMode = !isNightMode;
-            toggleBtn.textContent = isNightMode ? '🌙 NIGHT' : '☀️ DAY';
-            toggleBtn.style.color = isNightMode ? 'white' : '#333';
-            toggleBtn.style.background = isNightMode ? 'rgba(255, 255, 255, 0.3)' : 'rgba(0, 0, 0, 0.2)';
-            toggleBtn.style.borderColor = isNightMode ? 'rgba(255, 255, 255, 0.5)' : 'rgba(0, 0, 0, 0.3)';
+            toggleBtn.textContent = isNightMode ? '🌙 \u00A0NIGHT' : '☀️ \u00A0DAY';
+            document.body.classList.toggle('day-mode', !isNightMode);
         }
 
-        toggleBtn.addEventListener('click', toggleMode);
+        toggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleMode();
+        });
 
+        // ── Input listeners ───────────────────────────────────────────
         canvas.addEventListener('touchstart', (e) => {
             e.preventDefault();
-            const rect = canvas.getBoundingClientRect();
-            for (let touch of e.touches) {
-                const x = (touch.clientX - rect.left) * (canvas.width / rect.width);
-                const y = (touch.clientY - rect.top) * (canvas.height / rect.height);
-                addRipple(x, y);
+            const r = canvas.getBoundingClientRect();
+            for (const t of e.touches) {
+                addRipple(
+                    (t.clientX - r.left) * (canvas.width  / r.width),
+                    (t.clientY - r.top)  * (canvas.height / r.height)
+                );
             }
         });
 
         canvas.addEventListener('touchmove', (e) => {
             e.preventDefault();
-            const rect = canvas.getBoundingClientRect();
-            const x = (e.touches[0].clientX - rect.left) * (canvas.width / rect.width);
-            const y = (e.touches[0].clientY - rect.top) * (canvas.height / rect.height);
-            addRipple(x, y);
+            const r = canvas.getBoundingClientRect();
+            const t = e.touches[0];
+            addRipple(
+                (t.clientX - r.left) * (canvas.width  / r.width),
+                (t.clientY - r.top)  * (canvas.height / r.height)
+            );
         });
 
         canvas.addEventListener('click', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            const x = (e.clientX - rect.left) * (canvas.width / rect.width);
-            const y = (e.clientY - rect.top) * (canvas.height / rect.height);
-            addRipple(x, y);
+            const r = canvas.getBoundingClientRect();
+            addRipple(
+                (e.clientX - r.left) * (canvas.width  / r.width),
+                (e.clientY - r.top)  * (canvas.height / r.height)
+            );
         });
 
         let mouseDown = false;
         canvas.addEventListener('mousedown', (e) => {
             mouseDown = true;
-            const rect = canvas.getBoundingClientRect();
-            const x = (e.clientX - rect.left) * (canvas.width / rect.width);
-            const y = (e.clientY - rect.top) * (canvas.height / rect.height);
-            addRipple(x, y);
+            const r = canvas.getBoundingClientRect();
+            addRipple(
+                (e.clientX - r.left) * (canvas.width  / r.width),
+                (e.clientY - r.top)  * (canvas.height / r.height)
+            );
         });
-
-        canvas.addEventListener('mouseup', () => mouseDown = false);
+        canvas.addEventListener('mouseup',    () => mouseDown = false);
         canvas.addEventListener('mouseleave', () => mouseDown = false);
-
-        canvas.addEventListener('mousemove', (e) => {
-            if (mouseDown) {
-                const rect = canvas.getBoundingClientRect();
-                const x = (e.clientX - rect.left) * (canvas.width / rect.width);
-                const y = (e.clientY - rect.top) * (canvas.height / rect.height);
-                addRipple(x, y);
-            }
+        canvas.addEventListener('mousemove',  (e) => {
+            if (!mouseDown) return;
+            const r = canvas.getBoundingClientRect();
+            addRipple(
+                (e.clientX - r.left) * (canvas.width  / r.width),
+                (e.clientY - r.top)  * (canvas.height / r.height)
+            );
         });
 
+        // ── Render loop ───────────────────────────────────────────────
         function animate() {
             ctx.fillStyle = isNightMode ? '#000000' : '#E6F3FF';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
-            for (let star of stars) {
-                ctx.globalAlpha = star.opacity;
-                ctx.fillStyle = isNightMode ? '#ffffff' : '#87CEEB';
+
+            for (const s of stars) {
+                ctx.globalAlpha = s.opacity;
+                ctx.fillStyle   = isNightMode ? '#ffffff' : '#87CEEB';
                 ctx.beginPath();
-                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
                 ctx.fill();
             }
             ctx.globalAlpha = 1;
+
             for (let i = ripples.length - 1; i >= 0; i--) {
                 ripples[i].update();
                 ripples[i].draw();
-                if (ripples[i].isDead()) {
-                    ripples.splice(i, 1);
-                }
+                if (ripples[i].isDead()) ripples.splice(i, 1);
             }
+
             requestAnimationFrame(animate);
         }
 
         setup();
         animate();
-        setTimeout(() => addRipple(canvas.width / 2, canvas.height / 2), 800);
+        setTimeout(() => addRipple(canvas.width / 2, canvas.height / 2), 900);
         window.addEventListener('resize', setup);
     </script>
 </body>
