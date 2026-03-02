@@ -70,7 +70,6 @@
             width: 88vw;
             max-width: 680px;
             will-change: opacity, transform;
-            /* color and text-shadow set dynamically by JS */
         }
 
         /* Night — Lora italic, large calligraphic serif */
@@ -95,18 +94,16 @@
         }
 
         /*
-         * ZOOM-TO-EDGE ANIMATIONS
-         * Text fades in at normal scale, holds briefly, then slowly zooms
-         * outward (scale 3–4×) while fading — creating a "growing to fill
-         * the screen" effect as if it expands toward all edges.
+         * NIGHT — one continuous fluid motion:
+         *   fade in at scale 1  →  immediately begin slow zoom  →  fade out
+         * No hold plateau, no bounce — pure drift outward from first visible frame.
+         *
+         * DAY — zoom-to-edge: reads at rest, then expands and vanishes.
          */
         @keyframes msgNight {
-            0%   { opacity: 0;    transform: translate(-50%, -50%) scale(0.88); }
-            12%  { opacity: 1;    transform: translate(-50%, -50%) scale(1.02); }
-            22%  {                transform: translate(-50%, -50%) scale(0.99); }
-            38%  { opacity: 1;    transform: translate(-50%, -50%) scale(1.0);  }
-            58%  { opacity: 0.9;  transform: translate(-50%, -50%) scale(1.1);  }
-            100% { opacity: 0;    transform: translate(-50%, -50%) scale(3.8);  }
+            0%   { opacity: 0;   transform: translate(-50%, -50%) scale(1.00); }
+            14%  { opacity: 1;   transform: translate(-50%, -50%) scale(1.04); }
+            100% { opacity: 0;   transform: translate(-50%, -50%) scale(2.60); }
         }
 
         @keyframes msgDay {
@@ -119,7 +116,7 @@
         }
 
         #message.showing-night {
-            animation: msgNight var(--msg-dur, 4000ms) cubic-bezier(0.25, 0, 0.3, 1) forwards;
+            animation: msgNight var(--msg-dur, 6000ms) cubic-bezier(0.16, 0, 0.2, 1) forwards;
         }
         #message.showing-day {
             animation: msgDay var(--msg-dur, 5000ms) cubic-bezier(0.25, 0, 0.3, 1) forwards;
@@ -164,39 +161,17 @@
         const dayShapeColors = ['#FF6B6B','#4ECDC4','#45B7D1','#96CEB4','#FFEAA7','#DDA0DD'];
 
         // ================================================================
-        // 🎨 TEXT COLOR PALETTES — distinct from shape colors
+        // 🎨 TEXT COLOR SYSTEM
+        // Night: single fixed white-glow — calm, consistent, one identity.
+        // Day: rich saturated palette, shuffle-cycled.
         // ================================================================
 
-        // Night text: luminous glows — violet, mint, rose, amber, ice, lime
-        const nightTextPalette = [
-            {
-                color: '#C8B8FF',
-                shadow: '0 0 10px rgba(160,120,255,1), 0 0 28px rgba(120,80,255,0.75), 0 0 65px rgba(80,40,220,0.4)'
-            },
-            {
-                color: '#B8FFE8',
-                shadow: '0 0 10px rgba(80,255,180,1), 0 0 28px rgba(40,200,140,0.75), 0 0 65px rgba(0,160,100,0.4)'
-            },
-            {
-                color: '#FFB8D8',
-                shadow: '0 0 10px rgba(255,120,180,1), 0 0 28px rgba(220,60,140,0.75), 0 0 65px rgba(180,20,100,0.4)'
-            },
-            {
-                color: '#FFE0B8',
-                shadow: '0 0 10px rgba(255,190,80,1), 0 0 28px rgba(240,140,30,0.75), 0 0 65px rgba(200,90,0,0.4)'
-            },
-            {
-                color: '#B8E8FF',
-                shadow: '0 0 10px rgba(100,200,255,1), 0 0 28px rgba(60,160,255,0.75), 0 0 65px rgba(20,100,240,0.4)'
-            },
-            {
-                color: '#E8FFB8',
-                shadow: '0 0 10px rgba(180,255,80,1), 0 0 28px rgba(130,220,30,0.75), 0 0 65px rgba(80,170,0,0.4)'
-            },
-        ];
+        const NIGHT_TEXT = {
+            color:  '#FFFFFF',
+            shadow: '0 0 12px rgba(200,190,255,0.9), 0 0 32px rgba(160,140,255,0.55), 0 0 72px rgba(100,80,220,0.25)'
+        };
 
         // Day text: rich, saturated — deep indigo, crimson, violet, forest, deep amber, cobalt
-        // (deliberately avoid the shape palette: #FF6B6B, #4ECDC4, #45B7D1, #96CEB4, #FFEAA7, #DDA0DD)
         const dayTextPalette = [
             {
                 color: '#FFFFFF',
@@ -224,8 +199,8 @@
             },
         ];
 
-        // Shuffle-cycle queues for colors so they don't repeat prematurely
-        const colorQueues = { night: [], day: [] };
+        // Shuffle-cycle queue for day colors
+        const dayColorQueue = [];
 
         function shuffleArr(arr) {
             const a = [...arr];
@@ -236,16 +211,15 @@
             return a;
         }
 
-        function refillColors(pool) {
-            colorQueues[pool] = shuffleArr(pool === 'night' ? nightTextPalette : dayTextPalette);
+        function refillDayColors() {
+            dayColorQueue.push(...shuffleArr(dayTextPalette));
         }
-        refillColors('night');
-        refillColors('day');
+        refillDayColors();
 
         function getNextColor() {
-            const pool = isNightMode ? 'night' : 'day';
-            if (colorQueues[pool].length === 0) refillColors(pool);
-            return colorQueues[pool].shift();
+            if (isNightMode) return NIGHT_TEXT;
+            if (dayColorQueue.length === 0) refillDayColors();
+            return dayColorQueue.shift();
         }
 
         // ================================================================
@@ -403,16 +377,14 @@
         // ── Rate limiter ──────────────────────────────────────────────
         let messageBlocked = false;
 
-        // Extended durations — night: dreamy slow zoom, day: long enough to read
-        const NIGHT_DUR = 4000;  // ms
-        const DAY_DUR   = 5000;  // ms (was 2400, now fully readable)
+        const NIGHT_DUR = 6000;  // ms — long, dreamy slow drift
+        const DAY_DUR   = 5000;  // ms
 
         function showMessage(text) {
             const isNight  = isNightMode;
             const dur      = isNight ? NIGHT_DUR : DAY_DUR;
             const cssClass = isNight ? 'showing-night' : 'showing-day';
 
-            // Pick a fresh color/glow for this message
             const palette  = getNextColor();
 
             messageEl.classList.remove('showing-night', 'showing-day');
@@ -434,9 +406,14 @@
 
         // ================================================================
         // 🔊 SOUND SYSTEM
+        //
+        // STRATEGY:
+        //   1. Prefetch all audio as raw ArrayBuffers immediately on page
+        //      load — no AudioContext needed, no user-gesture required.
+        //   2. On first interaction, create AudioContext and decode the
+        //      already-downloaded buffers (near-instant, no network wait).
+        //   3. Subsequent plays use the decoded AudioBuffers directly.
         // ================================================================
-
-        let audioContext = null;
 
         const SOUND_MANIFEST = [
             { file: 'sounds/whale-call-1.mp3', pool: 'night' },
@@ -449,28 +426,51 @@
             { file: 'sounds/laugh-3.wav',       pool: 'day'   },
         ];
 
-        const loadedBuffers = {};
-        let audioReady = false;
+        // Stage 1 — raw bytes, fetched eagerly (no gesture needed)
+        const rawBuffers = {};    // file → ArrayBuffer
 
-        function initAudio() {
-            if (audioContext) return;
+        // Stage 2 — decoded PCM, populated on first gesture
+        const loadedBuffers = {}; // file → AudioBuffer
+
+        let audioContext  = null;
+        let audioReady    = false;  // true once all ArrayBuffers are decoded
+        let decoding      = false;  // guard against parallel decode calls
+
+        // Kick off network fetches immediately — browser allows this before any gesture.
+        (function prefetchRawAudio() {
+            SOUND_MANIFEST.forEach(({ file }) => {
+                fetch(file)
+                    .then(res => {
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        return res.arrayBuffer();
+                    })
+                    .then(buf => { rawBuffers[file] = buf; })
+                    .catch(err => console.warn(`abyssprotocol: prefetch failed "${file}" —`, err.message));
+            });
+        })();
+
+        // Called on first user gesture: create context + decode cached bytes.
+        async function initAudio() {
+            if (audioContext || decoding) return;
+            decoding = true;
             audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            loadAllSounds();
-        }
 
-        async function loadAllSounds() {
-            await Promise.all(SOUND_MANIFEST.map(async (entry) => {
-                try {
-                    const res = await fetch(entry.file);
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    loadedBuffers[entry.file] = await audioContext.decodeAudioData(
-                        await res.arrayBuffer()
-                    );
-                } catch (e) {
-                    console.warn(`abyssprotocol: skipping "${entry.file}" —`, e.message);
-                }
-            }));
+            await Promise.all(
+                SOUND_MANIFEST.map(async ({ file }) => {
+                    const raw = rawBuffers[file];
+                    if (!raw) return; // still in flight or failed — skip silently
+                    try {
+                        // slice() so the original ArrayBuffer stays intact for
+                        // potential future re-decode (decodeAudioData detaches it)
+                        loadedBuffers[file] = await audioContext.decodeAudioData(raw.slice(0));
+                    } catch (e) {
+                        console.warn(`abyssprotocol: decode failed "${file}" —`, e.message);
+                    }
+                })
+            );
+
             audioReady = true;
+            decoding   = false;
         }
 
         function playModeSound() {
@@ -499,7 +499,6 @@
             canvas.width  = window.innerWidth;
             canvas.height = window.innerHeight;
 
-            // Disable anti-aliasing for crisp pixel rendering
             ctx.imageSmoothingEnabled = false;
 
             stars = [];
@@ -507,13 +506,9 @@
                 stars.push({
                     x:       Math.random() * canvas.width,
                     y:       Math.random() * canvas.height,
-                    // Larger, more defined sizes
                     size:    Math.random() * 2.2 + 0.8,
-                    // Higher baseline opacity — nothing below 0.45
                     opacity: Math.random() * 0.55 + 0.45,
-                    // Twinkle phase offset
                     phase:   Math.random() * Math.PI * 2,
-                    // Some stars are "bright" anchor points
                     bright:  Math.random() < 0.18
                 });
             }
@@ -565,12 +560,10 @@
                     const dist = Math.hypot(s.x - this.x, s.y - this.y);
                     if (Math.abs(dist - Math.abs(this.radius)) < 30) {
                         ctx.fillStyle = isNightMode ? '#ffffff' : this.color;
-                        // Cross/plus sparkle for extra definition
                         const sr = s.size * 3.2;
                         ctx.beginPath();
                         ctx.arc(s.x, s.y, sr, 0, Math.PI * 2);
                         ctx.fill();
-                        // Crisp cross arms
                         ctx.strokeStyle = isNightMode ? 'rgba(255,255,255,0.85)' : this.color;
                         ctx.lineWidth = 1;
                         ctx.beginPath();
@@ -605,8 +598,9 @@
         function addRipple(x, y) {
             if (messageBlocked) return;
 
-            initAudio();
-            playModeSound();
+            // initAudio is async; fire-and-forget — sound plays once decoded
+            initAudio().then(playModeSound).catch(() => {});
+
             showMessage(getNextMessage());
 
             ripples.push(new Ripple(x, y));
@@ -680,11 +674,9 @@
 
         function drawBackground() {
             if (isNightMode) {
-                // Deep space: pure black with a very faint deep-navy radial bloom at centre
                 ctx.fillStyle = '#000000';
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-                // Subtle radial gradient — barely visible deep blue core
                 const g = ctx.createRadialGradient(
                     canvas.width * 0.5, canvas.height * 0.5, 0,
                     canvas.width * 0.5, canvas.height * 0.5, Math.max(canvas.width, canvas.height) * 0.55
@@ -695,7 +687,6 @@
                 ctx.fillStyle = g;
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
             } else {
-                // Day: crisp pale sky gradient — bright top, slightly warmer horizon
                 const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
                 g.addColorStop(0,    '#C8E8FF');
                 g.addColorStop(0.45, '#E0F2FF');
@@ -703,7 +694,6 @@
                 ctx.fillStyle = g;
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-                // Light sun glow in upper-right
                 const sg = ctx.createRadialGradient(
                     canvas.width * 0.82, canvas.height * 0.12, 0,
                     canvas.width * 0.82, canvas.height * 0.12, canvas.width * 0.35
@@ -717,7 +707,6 @@
         }
 
         function drawStars() {
-            // Twinkle: slow gentle oscillation
             const t = frame * 0.018;
 
             for (const s of stars) {
@@ -728,14 +717,12 @@
                 const alpha = Math.max(0.1, Math.min(1.0, twinkle));
 
                 if (isNightMode) {
-                    // Sharp white dot
                     ctx.globalAlpha = alpha;
                     ctx.fillStyle   = '#ffffff';
                     ctx.beginPath();
                     ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // Bright stars get a crisp 4-point diffraction spike
                     if (s.bright) {
                         ctx.globalAlpha = alpha * 0.55;
                         ctx.strokeStyle = '#ffffff';
@@ -747,7 +734,6 @@
                         ctx.stroke();
                     }
                 } else {
-                    // Day: small crisp sky-blue cirrus dots
                     ctx.globalAlpha = alpha * 0.55;
                     ctx.fillStyle   = '#6BB8E0';
                     ctx.beginPath();
