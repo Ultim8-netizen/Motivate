@@ -62,7 +62,6 @@
             position: fixed;
             top: 50%;
             left: 50%;
-            /* base transform; animation overrides this */
             transform: translate(-50%, -50%);
             z-index: 900;
             text-align: center;
@@ -71,65 +70,59 @@
             width: 88vw;
             max-width: 680px;
             will-change: opacity, transform;
+            /* color and text-shadow set dynamically by JS */
         }
 
-        /* Night — Lora italic, warm calligraphic serif, icy blue glow */
+        /* Night — Lora italic, large calligraphic serif */
         body:not(.day-mode) #message {
             font-family: 'Lora', serif;
             font-weight: 400;
             font-style: italic;
             font-size: clamp(1.9rem, 6vw, 4.4rem);
-            color: rgba(210, 230, 255, 0.96);
-            text-shadow:
-                0 0 10px rgba(160, 200, 255, 1),
-                0 0 28px rgba(110, 160, 255, 0.7),
-                0 0 60px rgba(70, 120, 255, 0.35);
             letter-spacing: 0.04em;
             line-height: 1.2;
         }
 
-        /* Day — Lora italic medium, warm golden glow */
+        /* Day — Lora italic medium */
         body.day-mode #message {
             font-family: 'Lora', serif;
             font-weight: 600;
             font-style: italic;
             font-size: clamp(1.4rem, 4.5vw, 3.2rem);
-            color: rgba(255,255,255,0.98);
-            text-shadow:
-                0 0 8px  rgba(255, 220, 80,  1),
-                0 0 22px rgba(255, 155, 30,  0.75),
-                0 0 52px rgba(255, 80,  10,  0.4);
             letter-spacing: 0.02em;
             text-transform: none;
             line-height: 1.25;
         }
 
-        /* Animation — appear, pulse, fade */
+        /*
+         * ZOOM-TO-EDGE ANIMATIONS
+         * Text fades in at normal scale, holds briefly, then slowly zooms
+         * outward (scale 3–4×) while fading — creating a "growing to fill
+         * the screen" effect as if it expands toward all edges.
+         */
         @keyframes msgNight {
-            0%   { opacity: 0;    transform: translate(-50%, calc(-50% + 16px)) scale(0.93); }
-            15%  { opacity: 1;    transform: translate(-50%, -50%)              scale(1.02); }
-            28%  {                transform: translate(-50%, -50%)              scale(1.0);  }
-            46%  {                transform: translate(-50%, -50%)              scale(1.028);}
-            62%  {                transform: translate(-50%, -50%)              scale(1.0);  }
-            72%  { opacity: 1; }
-            100% { opacity: 0;    transform: translate(-50%, calc(-50% - 12px)) scale(0.95);}
+            0%   { opacity: 0;    transform: translate(-50%, -50%) scale(0.88); }
+            12%  { opacity: 1;    transform: translate(-50%, -50%) scale(1.02); }
+            22%  {                transform: translate(-50%, -50%) scale(0.99); }
+            38%  { opacity: 1;    transform: translate(-50%, -50%) scale(1.0);  }
+            58%  { opacity: 0.9;  transform: translate(-50%, -50%) scale(1.1);  }
+            100% { opacity: 0;    transform: translate(-50%, -50%) scale(3.8);  }
         }
 
         @keyframes msgDay {
-            0%   { opacity: 0;    transform: translate(-50%, calc(-50% + 12px)) scale(0.91); }
-            12%  { opacity: 1;    transform: translate(-50%, -50%)              scale(1.04); }
-            22%  {                transform: translate(-50%, -50%)              scale(0.99); }
-            38%  {                transform: translate(-50%, -50%)              scale(1.02); }
-            55%  {                transform: translate(-50%, -50%)              scale(1.0);  }
-            68%  { opacity: 1; }
-            100% { opacity: 0;    transform: translate(-50%, calc(-50% - 10px)) scale(0.94);}
+            0%   { opacity: 0;    transform: translate(-50%, -50%) scale(0.86); }
+            10%  { opacity: 1;    transform: translate(-50%, -50%) scale(1.04); }
+            20%  {                transform: translate(-50%, -50%) scale(0.99); }
+            40%  { opacity: 1;    transform: translate(-50%, -50%) scale(1.0);  }
+            62%  { opacity: 0.92; transform: translate(-50%, -50%) scale(1.08); }
+            100% { opacity: 0;    transform: translate(-50%, -50%) scale(3.6);  }
         }
 
         #message.showing-night {
-            animation: msgNight var(--msg-dur, 3200ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            animation: msgNight var(--msg-dur, 4000ms) cubic-bezier(0.25, 0, 0.3, 1) forwards;
         }
         #message.showing-day {
-            animation: msgDay var(--msg-dur, 2400ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            animation: msgDay var(--msg-dur, 5000ms) cubic-bezier(0.25, 0, 0.3, 1) forwards;
         }
 
         /* ── abyssprotocol watermark ─────────────────────────────────── */
@@ -138,7 +131,7 @@
             bottom: 14px;
             left: 50%;
             transform: translateX(-50%);
-            color: rgba(255,255,255,0.12);
+            color: rgba(255,255,255,0.18);
             font-family: 'Barlow Condensed', monospace;
             font-size: 9px;
             font-weight: 700;
@@ -148,7 +141,7 @@
             pointer-events: none;
             transition: color 0.8s ease;
         }
-        body.day-mode #credit { color: rgba(0,0,0,0.07); }
+        body.day-mode #credit { color: rgba(0,0,0,0.10); }
     </style>
 </head>
 <body>
@@ -167,7 +160,93 @@
         let stars       = [];
         let isNightMode = true;
 
-        const dayColors = ['#FF6B6B','#4ECDC4','#45B7D1','#96CEB4','#FFEAA7','#DDA0DD'];
+        // Shape colors (text will never use these)
+        const dayShapeColors = ['#FF6B6B','#4ECDC4','#45B7D1','#96CEB4','#FFEAA7','#DDA0DD'];
+
+        // ================================================================
+        // 🎨 TEXT COLOR PALETTES — distinct from shape colors
+        // ================================================================
+
+        // Night text: luminous glows — violet, mint, rose, amber, ice, lime
+        const nightTextPalette = [
+            {
+                color: '#C8B8FF',
+                shadow: '0 0 10px rgba(160,120,255,1), 0 0 28px rgba(120,80,255,0.75), 0 0 65px rgba(80,40,220,0.4)'
+            },
+            {
+                color: '#B8FFE8',
+                shadow: '0 0 10px rgba(80,255,180,1), 0 0 28px rgba(40,200,140,0.75), 0 0 65px rgba(0,160,100,0.4)'
+            },
+            {
+                color: '#FFB8D8',
+                shadow: '0 0 10px rgba(255,120,180,1), 0 0 28px rgba(220,60,140,0.75), 0 0 65px rgba(180,20,100,0.4)'
+            },
+            {
+                color: '#FFE0B8',
+                shadow: '0 0 10px rgba(255,190,80,1), 0 0 28px rgba(240,140,30,0.75), 0 0 65px rgba(200,90,0,0.4)'
+            },
+            {
+                color: '#B8E8FF',
+                shadow: '0 0 10px rgba(100,200,255,1), 0 0 28px rgba(60,160,255,0.75), 0 0 65px rgba(20,100,240,0.4)'
+            },
+            {
+                color: '#E8FFB8',
+                shadow: '0 0 10px rgba(180,255,80,1), 0 0 28px rgba(130,220,30,0.75), 0 0 65px rgba(80,170,0,0.4)'
+            },
+        ];
+
+        // Day text: rich, saturated — deep indigo, crimson, violet, forest, deep amber, cobalt
+        // (deliberately avoid the shape palette: #FF6B6B, #4ECDC4, #45B7D1, #96CEB4, #FFEAA7, #DDA0DD)
+        const dayTextPalette = [
+            {
+                color: '#FFFFFF',
+                shadow: '0 0 8px rgba(80,60,255,1), 0 0 22px rgba(60,40,200,0.8), 0 0 52px rgba(40,20,180,0.45)'
+            },
+            {
+                color: '#FFF0F0',
+                shadow: '0 0 8px rgba(220,20,60,1), 0 0 22px rgba(180,0,40,0.8), 0 0 52px rgba(140,0,20,0.45)'
+            },
+            {
+                color: '#F8F0FF',
+                shadow: '0 0 8px rgba(160,0,230,1), 0 0 22px rgba(120,0,200,0.8), 0 0 52px rgba(80,0,160,0.45)'
+            },
+            {
+                color: '#F0FFF4',
+                shadow: '0 0 8px rgba(0,160,80,1), 0 0 22px rgba(0,130,60,0.8), 0 0 52px rgba(0,100,40,0.45)'
+            },
+            {
+                color: '#FFF8F0',
+                shadow: '0 0 8px rgba(230,90,0,1), 0 0 22px rgba(190,60,0,0.8), 0 0 52px rgba(150,30,0,0.45)'
+            },
+            {
+                color: '#F0F6FF',
+                shadow: '0 0 8px rgba(0,80,210,1), 0 0 22px rgba(0,60,180,0.8), 0 0 52px rgba(0,40,150,0.45)'
+            },
+        ];
+
+        // Shuffle-cycle queues for colors so they don't repeat prematurely
+        const colorQueues = { night: [], day: [] };
+
+        function shuffleArr(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function refillColors(pool) {
+            colorQueues[pool] = shuffleArr(pool === 'night' ? nightTextPalette : dayTextPalette);
+        }
+        refillColors('night');
+        refillColors('day');
+
+        function getNextColor() {
+            const pool = isNightMode ? 'night' : 'day';
+            if (colorQueues[pool].length === 0) refillColors(pool);
+            return colorQueues[pool].shift();
+        }
 
         // ================================================================
         // 💬 MESSAGE SYSTEM — 60 night + 60 day, shuffle-cycle
@@ -299,7 +378,6 @@
             "you're built for more than this"
         ];
 
-        // Shuffle utility
         function shuffle(arr) {
             const a = [...arr];
             for (let i = a.length - 1; i > 0; i--) {
@@ -309,7 +387,6 @@
             return a;
         }
 
-        // Queues — refill + reshuffle when exhausted so all 60 appear before any repeat
         const queues = { night: [], day: [] };
         function refill(pool) {
             queues[pool] = shuffle(pool === 'night' ? nightMessages : dayMessages);
@@ -323,20 +400,25 @@
             return queues[pool].shift();
         }
 
-        // ── Rate limiter: new tap only allowed after animation completes ──
+        // ── Rate limiter ──────────────────────────────────────────────
         let messageBlocked = false;
 
-        const NIGHT_DUR = 3200; // ms — slow, dreamy
-        const DAY_DUR   = 2400; // ms — snappy, punchy
+        // Extended durations — night: dreamy slow zoom, day: long enough to read
+        const NIGHT_DUR = 4000;  // ms
+        const DAY_DUR   = 5000;  // ms (was 2400, now fully readable)
 
         function showMessage(text) {
             const isNight  = isNightMode;
             const dur      = isNight ? NIGHT_DUR : DAY_DUR;
             const cssClass = isNight ? 'showing-night' : 'showing-day';
 
-            // Clear any running animation
+            // Pick a fresh color/glow for this message
+            const palette  = getNextColor();
+
             messageEl.classList.remove('showing-night', 'showing-day');
             messageEl.style.setProperty('--msg-dur', dur + 'ms');
+            messageEl.style.color      = palette.color;
+            messageEl.style.textShadow = palette.shadow;
             messageEl.textContent = text;
 
             void messageEl.offsetWidth; // force reflow
@@ -352,8 +434,6 @@
 
         // ================================================================
         // 🔊 SOUND SYSTEM
-        // Night pool : whale calls + wolf howls
-        // Day pool   : laughter
         // ================================================================
 
         let audioContext = null;
@@ -418,13 +498,23 @@
         function setup() {
             canvas.width  = window.innerWidth;
             canvas.height = window.innerHeight;
+
+            // Disable anti-aliasing for crisp pixel rendering
+            ctx.imageSmoothingEnabled = false;
+
             stars = [];
-            for (let i = 0; i < 150; i++) {
+            for (let i = 0; i < 200; i++) {
                 stars.push({
                     x:       Math.random() * canvas.width,
                     y:       Math.random() * canvas.height,
-                    size:    Math.random() * 2 + 0.5,
-                    opacity: Math.random() * 0.8 + 0.2
+                    // Larger, more defined sizes
+                    size:    Math.random() * 2.2 + 0.8,
+                    // Higher baseline opacity — nothing below 0.45
+                    opacity: Math.random() * 0.55 + 0.45,
+                    // Twinkle phase offset
+                    phase:   Math.random() * Math.PI * 2,
+                    // Some stars are "bright" anchor points
+                    bright:  Math.random() < 0.18
                 });
             }
         }
@@ -440,7 +530,7 @@
                 this.bouncing   = false;
                 this.color      = isNightMode
                     ? '#ffffff'
-                    : dayColors[Math.floor(Math.random() * dayColors.length)];
+                    : dayShapeColors[Math.floor(Math.random() * dayShapeColors.length)];
                 this.sides         = Math.random() < 0.3 ? 0 : Math.floor(Math.random() * 8) + 3;
                 this.rotation      = Math.random() * Math.PI * 2;
                 this.rotationSpeed = (Math.random() - 0.5) * 0.02;
@@ -469,14 +559,24 @@
                 ctx.lineWidth   = 3;
                 this.drawShape(this.x, this.y, Math.abs(this.radius));
 
-                ctx.globalAlpha = this.opacity * 0.4;
-                for (let s of stars) {
+                // Sparkle burst when ripple passes over a star
+                ctx.globalAlpha = this.opacity * 0.6;
+                for (const s of stars) {
                     const dist = Math.hypot(s.x - this.x, s.y - this.y);
-                    if (Math.abs(dist - Math.abs(this.radius)) < 25) {
+                    if (Math.abs(dist - Math.abs(this.radius)) < 30) {
                         ctx.fillStyle = isNightMode ? '#ffffff' : this.color;
+                        // Cross/plus sparkle for extra definition
+                        const sr = s.size * 3.2;
                         ctx.beginPath();
-                        ctx.arc(s.x, s.y, s.size * 2.5, 0, Math.PI * 2);
+                        ctx.arc(s.x, s.y, sr, 0, Math.PI * 2);
                         ctx.fill();
+                        // Crisp cross arms
+                        ctx.strokeStyle = isNightMode ? 'rgba(255,255,255,0.85)' : this.color;
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(s.x - sr * 2, s.y); ctx.lineTo(s.x + sr * 2, s.y);
+                        ctx.moveTo(s.x, s.y - sr * 2); ctx.lineTo(s.x, s.y + sr * 2);
+                        ctx.stroke();
                     }
                 }
                 ctx.restore();
@@ -503,7 +603,7 @@
 
         // ── Core interaction ──────────────────────────────────────────
         function addRipple(x, y) {
-            if (messageBlocked) return; // ← rate limit gate
+            if (messageBlocked) return;
 
             initAudio();
             playModeSound();
@@ -576,18 +676,92 @@
         });
 
         // ── Render loop ───────────────────────────────────────────────
-        function animate() {
-            ctx.fillStyle = isNightMode ? '#000000' : '#E6F3FF';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        let frame = 0;
+
+        function drawBackground() {
+            if (isNightMode) {
+                // Deep space: pure black with a very faint deep-navy radial bloom at centre
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Subtle radial gradient — barely visible deep blue core
+                const g = ctx.createRadialGradient(
+                    canvas.width * 0.5, canvas.height * 0.5, 0,
+                    canvas.width * 0.5, canvas.height * 0.5, Math.max(canvas.width, canvas.height) * 0.55
+                );
+                g.addColorStop(0,   'rgba(8, 10, 30, 0.7)');
+                g.addColorStop(0.6, 'rgba(3,  4, 14, 0.3)');
+                g.addColorStop(1,   'rgba(0,  0,  0, 0.0)');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            } else {
+                // Day: crisp pale sky gradient — bright top, slightly warmer horizon
+                const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+                g.addColorStop(0,    '#C8E8FF');
+                g.addColorStop(0.45, '#E0F2FF');
+                g.addColorStop(1,    '#F5FAFF');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Light sun glow in upper-right
+                const sg = ctx.createRadialGradient(
+                    canvas.width * 0.82, canvas.height * 0.12, 0,
+                    canvas.width * 0.82, canvas.height * 0.12, canvas.width * 0.35
+                );
+                sg.addColorStop(0,   'rgba(255, 230, 140, 0.28)');
+                sg.addColorStop(0.5, 'rgba(255, 200,  80, 0.10)');
+                sg.addColorStop(1,   'rgba(255, 180,  40, 0.00)');
+                ctx.fillStyle = sg;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        function drawStars() {
+            // Twinkle: slow gentle oscillation
+            const t = frame * 0.018;
 
             for (const s of stars) {
-                ctx.globalAlpha = s.opacity;
-                ctx.fillStyle   = isNightMode ? '#ffffff' : '#87CEEB';
-                ctx.beginPath();
-                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
-                ctx.fill();
+                const twinkle = s.bright
+                    ? 0.75 + 0.25 * Math.sin(t + s.phase)
+                    : s.opacity + 0.08 * Math.sin(t * 0.7 + s.phase);
+
+                const alpha = Math.max(0.1, Math.min(1.0, twinkle));
+
+                if (isNightMode) {
+                    // Sharp white dot
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle   = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Bright stars get a crisp 4-point diffraction spike
+                    if (s.bright) {
+                        ctx.globalAlpha = alpha * 0.55;
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth   = 0.8;
+                        const sp = s.size * 3.5;
+                        ctx.beginPath();
+                        ctx.moveTo(s.x - sp, s.y); ctx.lineTo(s.x + sp, s.y);
+                        ctx.moveTo(s.x, s.y - sp); ctx.lineTo(s.x, s.y + sp);
+                        ctx.stroke();
+                    }
+                } else {
+                    // Day: small crisp sky-blue cirrus dots
+                    ctx.globalAlpha = alpha * 0.55;
+                    ctx.fillStyle   = '#6BB8E0';
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.size * 0.65, 0, Math.PI * 2);
+                    ctx.fill();
+                }
             }
             ctx.globalAlpha = 1;
+        }
+
+        function animate() {
+            frame++;
+            drawBackground();
+            drawStars();
 
             for (let i = ripples.length - 1; i >= 0; i--) {
                 ripples[i].update();
